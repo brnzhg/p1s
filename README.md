@@ -21,7 +21,7 @@ p1s pause | resume | stop
 uv tool install --editable .     # puts p1s on the PATH; edits here take effect at once
 ```
 
-- Slicing needs [Bambu Studio](https://flathub.org/apps/com.bambulab.BambuStudio), by default the Flathub package.
+- Slicing needs [Bambu Studio](https://flathub.org/apps/com.bambulab.BambuStudio), by default the Flathub package. That one can only read files in your home folder, so not `/tmp`.
 - Printing needs the printer in **LAN-only Developer Mode** (Settings > Network on the printer). Without it, current firmware ignores start, pause and stop commands. Status, camera and uploads work in any mode.
 - The printer is found by its LAN broadcast, and the access code is read from Bambu Studio's saved settings, so there is usually nothing to configure.
 

@@ -142,6 +142,15 @@ def check_applied(applied: dict[str, Any], overrides: dict[str, dict[str, Any]])
         raise RuntimeError("Slicer overrides not applied: " + "; ".join(problems))
 
 
+def failure(log: str) -> str:
+    """The line of Bambu Studio's output that says what went wrong."""
+    lines = [line.strip() for line in log.splitlines() if line.strip()]
+    for line in lines:
+        if line.startswith("No such file"):
+            return f"{line}. The Flathub Bambu Studio can only read files in your home folder"
+    return lines[-1] if lines else "no output"
+
+
 @contextmanager
 def _one_at_a_time() -> Iterator[None]:
     """Bambu Studio fails to export when several copies start together, so they queue."""
@@ -200,7 +209,7 @@ def slice_models(
     result_file = work / "result.json"
     result = json.loads(result_file.read_text()) if result_file.is_file() else {}
     if done.returncode != 0 or result.get("return_code", -1) != 0 or not output.is_file():
-        message = result.get("error_string") or " ".join(done.stderr.strip().splitlines()[-1:])
+        message = result.get("error_string") or failure(done.stdout + done.stderr)
         raise RuntimeError(f"Slicing {name} failed: {message} (see {log})")
 
     with zipfile.ZipFile(output) as archive:

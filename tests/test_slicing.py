@@ -41,6 +41,10 @@ class PresetTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "instead of"):
             slicing.check_applied({"wall_loops": "2"}, {"process": {"wall_loops": 4}})
 
+    def test_failure_names_the_cause(self) -> None:
+        self.assertIn("home folder", slicing.failure("No such file: /tmp/a.stl\nrun found error\n"))
+        self.assertEqual(slicing.failure("one\ntwo\n\n"), "two")
+
     def test_profile_rejects_unknown_keys(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "pla.toml"
