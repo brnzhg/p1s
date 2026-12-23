@@ -494,8 +494,27 @@ def camera_auth(access_code: str) -> bytes:
     return struct.pack("<IIII", 0x40, 0x3000, 0, 0) + USER.encode().ljust(32, b"\0") + access_code.encode().ljust(32, b"\0")
 
 
+STALE_FRAMES = 2
+"""Frames to skip after connecting: the first is left over from the previous connection,
+however long ago that was, and can show a plate that has since been cleared or filled."""
+
+
+def fresh_frame(read: Callable[[int], bytes]) -> bytes:
+    """The first complete JPEG after the stale ones, from a function reading n bytes of the stream."""
+    skipped = 0
+    for _ in range(STALE_FRAMES + 5):
+        size = struct.unpack("<I", read(16)[:4])[0]
+        frame = read(size)
+        if frame[:2] != b"\xff\xd8" or frame[-2:] != b"\xff\xd9":
+            continue
+        if skipped == STALE_FRAMES:
+            return frame
+        skipped += 1
+    raise RuntimeError("Camera sent no complete JPEG frame")
+
+
 def snapshot(conn: Connection, timeout: float = 20.0) -> bytes:
-    """One JPEG frame from the printer's camera (P1 and A1 series)."""
+    """A current JPEG frame from the printer's camera (P1 and A1 series)."""
 
     def read(sock: ssl.SSLSocket, size: int) -> bytes:
         data = bytearray()
@@ -512,15 +531,9 @@ def snapshot(conn: Connection, timeout: float = 20.0) -> bytes:
             _tls_context().wrap_socket(raw, server_hostname=conn.host) as sock,
         ):
             sock.sendall(camera_auth(conn.access_code))
-            for _ in range(5):
-                header = read(sock, 16)
-                size = struct.unpack("<I", header[:4])[0]
-                frame = read(sock, size)
-                if frame[:2] == b"\xff\xd8" and frame[-2:] == b"\xff\xd9":
-                    return frame
+            return fresh_frame(lambda size: read(sock, size))
     except OSError as error:
         raise RuntimeError(f"Camera at {conn.host}:{CAMERA_PORT} failed: {error}") from error
-    raise RuntimeError("Camera sent no complete JPEG frame")
 
 
 # Printing -----------------------------------------------------------------

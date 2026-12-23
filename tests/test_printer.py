@@ -1,6 +1,8 @@
 """Printer protocol helpers and print checks, without a printer."""
 
+import io
 import json
+import struct
 import tempfile
 import unittest
 import zipfile
@@ -81,6 +83,13 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(len(auth), 80)
         self.assertEqual(auth[16:20], b"bblp")
         self.assertEqual(auth[48:56], b"12345678")
+
+    def test_snapshot_skips_stale_and_broken_frames(self) -> None:
+        def stream(*bodies: bytes) -> io.BytesIO:
+            return io.BytesIO(b"".join(struct.pack("<IIII", len(b), 0, 1, 0) + b for b in bodies))
+
+        old, older, new = (b"\xff\xd8" + text + b"\xff\xd9" for text in (b"old", b"older", b"new"))
+        self.assertEqual(printer.fresh_frame(stream(old, b"broken", older, new, old).read), new)
 
     def test_print_command(self) -> None:
         command = printer.print_command("v002-rest.gcode.3mf", job(), [0])
